@@ -8,7 +8,6 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
-using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -48,6 +47,10 @@ builder.Services.AddScoped<IPermissionPolicyService, PermissionPolicyService>();
 
 builder.Services.AddScoped<TokenService>();
 
+// Resolved here, not inside the callback below, so a missing secret stops the app at startup
+// instead of failing the first authenticated request.
+var signingKey = TokenService.CreateSigningKey(builder.Configuration);
+
 builder.Services.AddAuthentication("Bearer")
     .AddJwtBearer("Bearer", options =>
     {
@@ -59,7 +62,7 @@ builder.Services.AddAuthentication("Bearer")
             ValidateIssuerSigningKey = true,
             ValidIssuer = builder.Configuration["ApiSettings:Issuer"],
             ValidAudience = builder.Configuration["ApiSettings:Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["ApiSettings:Secret"]))
+            IssuerSigningKey = signingKey
         };
     });
 
@@ -84,10 +87,9 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
     await Results.Problem(statusCode: status, title: title).ExecuteAsync(context);
 }));
 
+app.UseCors("AllowFrontend"); // before auth, so preflight requests and 401 responses carry CORS headers
 app.UseAuthentication();
 app.UseAuthorization();
-
-app.UseCors("AllowFrontend");
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
