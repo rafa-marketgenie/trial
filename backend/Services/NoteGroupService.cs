@@ -39,12 +39,13 @@ namespace trial.Services
             return ToDto(newNoteGroup);
         }
 
+        // PUT = full replacement (Name is required by the DTO).
         public async Task UpdateNoteGroupAsync(int id, UpdateNoteGroupRequestDto request, Guid actorUserId)
         {
             var noteGroup = await GetOwnGroupAsync(id, actorUserId);
 
-            noteGroup.Name = request.Name ?? noteGroup.Name;
-            noteGroup.Color = request.Color ?? noteGroup.Color;
+            noteGroup.Name = request.Name;
+            noteGroup.Color = request.Color;
 
             await _noteGroupRepository.UpdateAsync(noteGroup);
         }

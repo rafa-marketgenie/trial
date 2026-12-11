@@ -36,10 +36,8 @@ namespace trial.Controllers
         [HttpPost("register")]
         public async Task<IActionResult> Register([FromBody] CreateUserRequestDto request)
         {
+            // 409 if the username or email is taken (ConflictException).
             var user = await _userService.CreateUserAsync(request);
-
-            if (user == null)
-                return BadRequest("User registration failed");
 
             var token = _tokenService.GenerateToken(user);
 

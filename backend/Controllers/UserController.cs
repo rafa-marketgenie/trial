@@ -47,28 +47,18 @@ namespace trial.Controllers
         //     return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
         // }
         
-        [HttpPut("{id}")]
+        // PATCH: only the fields sent are changed. 409 if the new username or email is taken,
+        // 403 for someone else's account. Changing Password requires CurrentPassword.
+        [HttpPatch("{id}")]
         public async Task<ActionResult<UserResponseDto>> Update(Guid id, [FromBody] UpdateUserRequestDto request)
         {
-            var actorUserId = User.GetUserId();
-
-            var updatedUser = await _userService.UpdateUserAsync(id, request, actorUserId);
-            if (updatedUser == false) return NotFound();
-            return Ok(updatedUser);
+            return Ok(await _userService.UpdateUserAsync(id, request, User.GetUserId()));
         }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(Guid id)
         {
-            var actorUserId = User.GetUserId();
-
-            var success = await _userService.DeleteUserAsync(id, actorUserId);
-            
-            if (!success) 
-            {
-                return NotFound();
-            }
-            
+            await _userService.DeleteUserAsync(id, User.GetUserId());
             return NoContent();
         }
     }

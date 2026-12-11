@@ -51,7 +51,8 @@ export function NotesProvider({ children }) {
   const loadNotes = useCallback(async () => {
     if (!user?.id) return;
     try {
-      const data = await notesApi.getByUser(user.id);
+      // Your notes plus notes shared with you; each carries `access` (View / Edit / Owner).
+      const data = await notesApi.getAll();
       setNotes(data);
 
       // Restore saved positions for any previously open notes

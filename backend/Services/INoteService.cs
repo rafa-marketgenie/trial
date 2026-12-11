@@ -1,4 +1,5 @@
 using trial.Contracts.Notes;
+using trial.Models;
 
 namespace trial.Services
 {
@@ -15,7 +16,5 @@ namespace trial.Services
         Task UpdateNoteAsync(Guid id, UpdateNoteRequestDto request, Guid actorUserId);
 
         Task DeleteNoteAsync(Guid id, Guid actorUserId);
-
-        Task<IReadOnlyCollection<NoteResponseDto>> GetNotesByCreatedByUserIdAsync(Guid userId, Guid actorUserId);
     }
 }

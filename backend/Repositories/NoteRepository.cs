@@ -51,13 +51,6 @@ namespace trial.Repositories
             return await _context.Notes.AnyAsync(u => u.Id == id);
         }
 
-        public async Task<IReadOnlyCollection<Note>> GetNotesByCreatedByUserIdAsync(Guid userId)
-        {
-            return await _context.Notes
-                .Where(n => n.CreatedByUserId == userId)
-                .ToListAsync();
-        }
-
         public async Task<IReadOnlyCollection<Note>> GetNotesByNoteGroupIdAsync(int noteGroupId)
         {
             return await _context.Notes
@@ -77,8 +70,11 @@ namespace trial.Repositories
                 .ToListAsync();
         }
 
-        // Notes the user owns or has any share on.
+        // Notes the user owns or has any share on. PermissionPolicies is loaded with only the user's own
+        // share, so callers can read their access level from it (NoteService.AccessOf).
         private IQueryable<Note> AccessibleBy(Guid userId) =>
-            _context.Notes.Where(n => n.CreatedByUserId == userId || n.PermissionPolicies.Any(p => p.UserId == userId));
+            _context.Notes
+                .Include(n => n.PermissionPolicies.Where(p => p.UserId == userId))
+                .Where(n => n.CreatedByUserId == userId || n.PermissionPolicies.Any(p => p.UserId == userId));
     }
 }

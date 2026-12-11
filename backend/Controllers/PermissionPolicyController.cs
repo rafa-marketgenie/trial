@@ -29,6 +29,12 @@ namespace trial.Controllers
             return Ok(await _permissionPolicyService.GetPermissionPolicyAsync(id, User.GetUserId()));
         }
 
+        [HttpGet("note/{noteId}")]
+        public async Task<ActionResult<IReadOnlyCollection<PermissionPolicyResponseDto>>> GetForNote(Guid noteId)
+        {
+            return Ok(await _permissionPolicyService.GetSharesForNoteAsync(noteId, User.GetUserId()));
+        }
+
         [HttpPost]
         public async Task<ActionResult<PermissionPolicyResponseDto>> Create([FromBody] GrantPermissionRequestDto request)
         {

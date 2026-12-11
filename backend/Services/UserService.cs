@@ -1,6 +1,7 @@
 using trial.Contracts.Users;
 using trial.Models;
 using trial.Repositories;
+using trial.Utils;
 
 namespace trial.Services
 {
@@ -36,14 +37,15 @@ namespace trial.Services
             }).ToList();
         }
 
-        public async Task<User?> CreateUserAsync(CreateUserRequestDto request)
+        public async Task<User> CreateUserAsync(CreateUserRequestDto request)
         {
+            // ponytail: check-then-insert, like share grants; a simultaneous duplicate hits the unique index (500).
             if (await _userRepository.UsernameExistsAsync(request.Username))
-                return null;
+                throw new ConflictException("Username is already taken.");
 
             if (await _userRepository.EmailExistsAsync(request.Email))
-                return null;
-            
+                throw new ConflictException("Email is already registered.");
+
             var user = new User
             {
                 Username = request.Username,
@@ -66,43 +68,54 @@ namespace trial.Services
             return user;
         }
 
-        public async Task<bool> UpdateUserAsync(Guid id, UpdateUserRequestDto request, Guid actorUserId)
+        public async Task<UserResponseDto> UpdateUserAsync(Guid id, UpdateUserRequestDto request, Guid actorUserId)
         {
-            if (id != actorUserId)
-                return false;
+            var user = await GetOwnAccountAsync(id, actorUserId);
 
-            var user = await _userRepository.GetByIdAsync(id);
-            if (user == null)
-                return false;
-            
             if (!string.IsNullOrEmpty(request.Username) && request.Username != user.Username)
             {
                 if (await _userRepository.UsernameExistsAsync(request.Username))
-                    return false;
+                    throw new ConflictException("Username is already taken.");
                 user.Username = request.Username;
             }
 
             if (!string.IsNullOrEmpty(request.Email) && request.Email != user.Email)
             {
                 if (await _userRepository.EmailExistsAsync(request.Email))
-                    return false;
+                    throw new ConflictException("Email is already registered.");
                 user.Email = request.Email;
             }
 
+            if (!string.IsNullOrEmpty(request.Password))
+            {
+                if (request.CurrentPassword == null || !BCrypt.Net.BCrypt.Verify(request.CurrentPassword, user.PasswordHash))
+                    throw new ArgumentException("Current password is missing or incorrect.");
+                user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
+            }
+
             await _userRepository.UpdateAsync(user);
-            return true;
+            return new UserResponseDto
+            {
+                Id = user.Id,
+                Username = user.Username,
+                Email = user.Email,
+                CreatedAt = user.CreatedAt
+            };
         }
 
-        public async Task<bool> DeleteUserAsync(Guid id, Guid actorUserId)
+        public async Task DeleteUserAsync(Guid id, Guid actorUserId)
+        {
+            var user = await GetOwnAccountAsync(id, actorUserId);
+            await _userRepository.DeleteAsync(user);
+        }
+
+        // Users can only change or delete their own account.
+        private async Task<User> GetOwnAccountAsync(Guid id, Guid actorUserId)
         {
             if (id != actorUserId)
-                return false;
-                
-            var user = await _userRepository.GetByIdAsync(id);
-            if(user == null) return false;
-
-            await _userRepository.DeleteAsync(user);
-            return true;
+                throw new UnauthorizedAccessException("You can only change your own account.");
+            return await _userRepository.GetByIdAsync(id)
+                ?? throw new KeyNotFoundException("User not found.");
         }
     }
 }

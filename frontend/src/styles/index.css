@@ -1334,6 +1334,11 @@ a:hover {
   flex: 1;
 }
 
+/* Revoke button reuses .note-card-action, which is hidden until a note card is hovered */
+.share-current-item .note-card-action {
+  opacity: 1;
+}
+
 .share-section-title {
   font-size: var(--font-size-xs);
   font-weight: 700;

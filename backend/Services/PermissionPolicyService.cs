@@ -31,14 +31,22 @@ namespace trial.Services
             return ToDto(policy);
         }
 
+        // Owner only: everyone the note is shared with.
+        public async Task<IReadOnlyCollection<PermissionPolicyResponseDto>> GetSharesForNoteAsync(Guid noteId, Guid actorUserId)
+        {
+            await EnsureNoteOwnerAsync(noteId, actorUserId);
+            var policies = await _permissionPolicyRepository.GetByNoteIdAsync(noteId);
+            return policies.Select(ToDto).ToList();
+        }
+
         public async Task<PermissionPolicyResponseDto> GrantPermissionAsync(GrantPermissionRequestDto request, Guid actorUserId)
         {
             await EnsureNoteOwnerAsync(request.NoteId, actorUserId);
 
             if (request.UserId == actorUserId)
                 throw new ArgumentException("You already own this note.");
-            if (!await _userRepository.ExistsAsync(request.UserId))
-                throw new KeyNotFoundException("User not found.");
+            var recipient = await _userRepository.GetByIdAsync(request.UserId)
+                ?? throw new KeyNotFoundException("User not found.");
             // ponytail: check-then-insert; two simultaneous identical grants can still hit the unique
             // index and return 500. Catch DbUpdateException here if that ever shows up in practice.
             if ((await _permissionPolicyRepository.FindAsync(p => p.NoteId == request.NoteId && p.UserId == request.UserId)).Any())
@@ -47,6 +55,7 @@ namespace trial.Services
             var newPolicy = new PermissionPolicy
             {
                 UserId = request.UserId,
+                User = recipient,
                 NoteId = request.NoteId,
                 PermissionType = request.PermissionType
             };
@@ -98,6 +107,7 @@ namespace trial.Services
         {
             Id = p.Id,
             UserId = p.UserId,
+            Username = p.User?.Username ?? string.Empty,
             NoteId = p.NoteId,
             PermissionType = p.PermissionType
         };

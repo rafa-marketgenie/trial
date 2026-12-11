@@ -36,15 +36,6 @@ namespace trial.Controllers
             return Ok(await _noteService.GetNoteByIdAsync(id, User.GetUserId()));
         }
 
-        [HttpGet("user/{userId}")]
-        public async Task<ActionResult<IReadOnlyCollection<NoteResponseDto>>> GetByUserId(Guid userId)
-        {
-            var actorUserId = User.GetUserId();
-
-            var notes = await _noteService.GetNotesByCreatedByUserIdAsync(userId, actorUserId);
-            return Ok(notes);
-        }
-
         [HttpGet("search")]
         public async Task<ActionResult<IReadOnlyCollection<NoteResponseDto>>> Search([FromQuery] string query)
         {

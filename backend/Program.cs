@@ -4,6 +4,7 @@ using trial.Data;
 using trial.Repositories;
 using trial.Services;
 using trial.Utils;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
@@ -12,7 +13,9 @@ using System.Text;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add controller services
-builder.Services.AddControllers();
+// Enums as names ("View", "Edit", "Owner") in requests and responses; numbers are still accepted.
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddCors(options =>
 {

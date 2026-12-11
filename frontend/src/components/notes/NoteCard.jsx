@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from 'react';
 import { Rnd } from 'react-rnd';
 import { Share2, Trash2, X, GripHorizontal } from 'lucide-react';
 import NoteEditor from './NoteEditor';
+import PermissionBadge from '../sharing/PermissionBadge';
 
 /**
  * Compute a human-friendly relative time string such as "3 min ago".
@@ -35,6 +36,9 @@ export default function NoteCard({
   groupColor,
 }) {
   const [title, setTitle] = useState(note.title ?? '');
+  // Your access to this note, from the API: only the owner shares or deletes, View is read-only.
+  const isOwner = note.access === 'Owner';
+  const readOnly = note.access === 'View';
   const titleRef = useRef(null);
 
   // ── Drag / Resize handlers ──
@@ -61,25 +65,25 @@ export default function NoteCard({
   const handleTitleBlur = useCallback(() => {
     const trimmed = title.trim();
     if (trimmed && trimmed !== note.title) {
-      onUpdate?.(note.id, { title: trimmed, content: note.content });
+      onUpdate?.(note.id, { title: trimmed, content: note.content, groupId: note.groupId });
     }
-  }, [title, note.id, note.title, note.content, onUpdate]);
+  }, [title, note.id, note.title, note.content, note.groupId, onUpdate]);
 
   // ── Content editing (debounced by NoteEditor) ──
   const handleContentChange = useCallback(
     (newContent) => {
-      onUpdate?.(note.id, { title: note.title, content: newContent });
+      onUpdate?.(note.id, { title: note.title, content: newContent, groupId: note.groupId });
     },
-    [note.id, note.title, onUpdate],
+    [note.id, note.title, note.groupId, onUpdate],
   );
 
   const handleTitleChange = useCallback(
     (e) => {
       const newTitle = e.target.value;
       setTitle(newTitle);
-      onUpdate?.(note.id, {title: newTitle, content: note.content});
+      onUpdate?.(note.id, { title: newTitle, content: note.content, groupId: note.groupId });
     },
-    [note.id, note.content, onUpdate],
+    [note.id, note.content, note.groupId, onUpdate],
   );
 
   // ── Actions ──
@@ -150,27 +154,32 @@ export default function NoteCard({
             // onChange={(e) => setTitle(e.target.value)}
             onChange={handleTitleChange}
             onBlur={handleTitleBlur}
+            readOnly={readOnly}
             spellCheck={false}
             placeholder="Untitled"
           />
 
           <div className="note-card-actions">
-            <button
-              className="note-card-action"
-              onClick={handleShare}
-              title="Share"
-              type="button"
-            >
-              <Share2 size={14} />
-            </button>
-            <button
-              className="note-card-action danger"
-              onClick={handleDelete}
-              title="Delete"
-              type="button"
-            >
-              <Trash2 size={14} />
-            </button>
+            {isOwner && (
+              <>
+                <button
+                  className="note-card-action"
+                  onClick={handleShare}
+                  title="Share"
+                  type="button"
+                >
+                  <Share2 size={14} />
+                </button>
+                <button
+                  className="note-card-action danger"
+                  onClick={handleDelete}
+                  title="Delete"
+                  type="button"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </>
+            )}
             <button
               className="note-card-action"
               onClick={handleClose}
@@ -187,6 +196,7 @@ export default function NoteCard({
           <NoteEditor
             content={note.content}
             onChange={handleContentChange}
+            readOnly={readOnly}
           />
         </div>
 
@@ -195,7 +205,10 @@ export default function NoteCard({
           <span className="note-card-meta">
             Updated {timeAgo(note.updatedAt)}
           </span>
-          <div className="note-card-badges" />
+          <div className="note-card-badges">
+            {/* Shared with you: show your access level */}
+            {!isOwner && note.access && <PermissionBadge type={note.access} />}
+          </div>
         </div>
       </div>
     </Rnd>

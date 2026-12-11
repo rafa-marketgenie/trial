@@ -9,12 +9,12 @@ namespace trial.Services
 
         Task<IReadOnlyCollection<UserSummaryDto>> GetAllUsersAsync();
 
-        Task<User?> CreateUserAsync(CreateUserRequestDto request);
+        Task<User> CreateUserAsync(CreateUserRequestDto request);
 
         Task<User?> AuthenticateUserAsync(string username, string password);
 
-        Task<bool> UpdateUserAsync(Guid id, UpdateUserRequestDto request, Guid actorUserId);
+        Task<UserResponseDto> UpdateUserAsync(Guid id, UpdateUserRequestDto request, Guid actorUserId);
 
-        Task<bool> DeleteUserAsync(Guid id, Guid actorUserId);
+        Task DeleteUserAsync(Guid id, Guid actorUserId);
     }
 }

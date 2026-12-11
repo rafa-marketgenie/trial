@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace trial.Contracts.Users
 {
+    // PATCH semantics: only the fields you send are changed.
     public class UpdateUserRequestDto
     {
         [StringLength(50, MinimumLength = 3)]
@@ -13,5 +14,9 @@ namespace trial.Contracts.Users
 
         [StringLength(128, MinimumLength = 8)]
         public string? Password { get; set; }
+
+        // Required when changing Password, so a stolen access token alone can't take over the account.
+        [StringLength(128)]
+        public string? CurrentPassword { get; set; }
     }
 }
