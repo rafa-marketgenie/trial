@@ -40,7 +40,11 @@ namespace trial.Data
             });
             modelBuilder.Entity<NoteGroup>(entity =>
             {
-                
+                // A user's own groups go with them.
+                entity.HasOne(g => g.Owner)
+                      .WithMany()
+                      .HasForeignKey(g => g.OwnerId)
+                      .OnDelete(DeleteBehavior.Cascade);
             });
             modelBuilder.Entity<PermissionPolicy>(entity =>
             {

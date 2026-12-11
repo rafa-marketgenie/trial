@@ -45,9 +45,11 @@ namespace trial.Services
 
         public async Task<NoteResponseDto> CreateNoteAsync(CreateNoteRequestDto request, Guid actorUserId)
         {
-            if (request.GroupId.HasValue && await _noteGroupRepository.GetByIdAsync(request.GroupId.Value) == null)
+            if (request.GroupId.HasValue)
             {
-                throw new ArgumentException($"Note group with ID {request.GroupId} does not exist.");
+                var group = await _noteGroupRepository.GetByIdAsync(request.GroupId.Value);
+                if (group == null || !group.IsVisibleTo(actorUserId))
+                    throw new ArgumentException($"Note group with ID {request.GroupId} does not exist.");
             }
 
             var note = new Note

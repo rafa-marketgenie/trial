@@ -7,6 +7,7 @@ using trial.Models;
 using trial.Services;
 using trial.Contracts.NoteGroups;
 using Microsoft.AspNetCore.Authorization;
+using trial.Utils;
 
 namespace trial.Controllers
 {
@@ -25,38 +26,34 @@ namespace trial.Controllers
         [HttpGet]
         public async Task<ActionResult<IReadOnlyCollection<NoteGroupResponseDto>>> GetAll()
         {
-            var noteGroups = await _noteGroupService.GetAllNoteGroupsAsync();
+            var noteGroups = await _noteGroupService.GetAllNoteGroupsAsync(User.GetUserId());
             return Ok(noteGroups);
         }
 
         [HttpGet("{id}")]
         public async Task<ActionResult<NoteGroupResponseDto>> GetById(int id)
         {
-            var noteGroup = await _noteGroupService.GetNoteGroupByIdAsync(id);
-            if (noteGroup == null) return NotFound();
-            return Ok(noteGroup);
+            return Ok(await _noteGroupService.GetNoteGroupByIdAsync(id, User.GetUserId()));
         }
 
         [HttpPost]
         public async Task<ActionResult<NoteGroupResponseDto>> Create([FromBody] CreateNoteGroupRequestDto request)
         {
-            var noteGroup = await _noteGroupService.CreateNoteGroupAsync(request);
+            var noteGroup = await _noteGroupService.CreateNoteGroupAsync(request, User.GetUserId());
             return CreatedAtAction(nameof(GetById), new { id = noteGroup.Id }, noteGroup);
         }
 
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(int id, [FromBody] UpdateNoteGroupRequestDto request)
         {
-            var success = await _noteGroupService.UpdateNoteGroupAsync(id, request);
-            if (!success) return NotFound();
+            await _noteGroupService.UpdateNoteGroupAsync(id, request, User.GetUserId());
             return NoContent();
         }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var success = await _noteGroupService.DeleteNoteGroupAsync(id);
-            if (!success) return NotFound();
+            await _noteGroupService.DeleteNoteGroupAsync(id, User.GetUserId());
             return NoContent();
         }
     }

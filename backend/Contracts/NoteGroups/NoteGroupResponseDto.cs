@@ -7,5 +7,8 @@ namespace trial.Contracts.NoteGroups
         public string Name { get; set; } = string.Empty;
 
         public string Color { get; set; } = string.Empty;
+
+        // Global default groups are read-only.
+        public bool IsGlobal { get; set; }
     }
 }

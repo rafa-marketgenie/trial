@@ -76,7 +76,12 @@ namespace trial.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
 
                     b.ToTable("NoteGroups");
                 });
@@ -158,6 +163,16 @@ namespace trial.Migrations
                     b.Navigation("CreatedBy");
 
                     b.Navigation("NoteGroup");
+                });
+
+            modelBuilder.Entity("trial.Models.NoteGroup", b =>
+                {
+                    b.HasOne("trial.Models.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("trial.Models.PermissionPolicy", b =>
