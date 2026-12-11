@@ -9,11 +9,6 @@ namespace trial.Models
         [Key]
         public int Id {get; set;}
 
-        // [ForeignKey(nameof(Owner))]
-        // public Guid OwnerId {get; set;}
-
-        // public User? Owner {get; set;}
-
         [ForeignKey(nameof(User))]
         public Guid UserId {get; set;}
 

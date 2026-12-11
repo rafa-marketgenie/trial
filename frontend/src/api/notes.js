@@ -10,11 +10,6 @@ export async function getById(id) {
   return response.data;
 }
 
-export async function getByUser(userId) {
-  const response = await client.get(`/Notes/user/${userId}`);
-  return response.data;
-}
-
 export async function search(query) {
   const response = await client.get('/Notes/search', {
     params: { query },

@@ -15,7 +15,8 @@ namespace trial.Repositories
 
         public async Task<PermissionPolicy?> GetByIdAsync(int id)
         {
-            return await _context.PermissionPolicies.FindAsync(id);
+            // Recipient included: responses carry their username.
+            return await _context.PermissionPolicies.Include(p => p.User).FirstOrDefaultAsync(p => p.Id == id);
         }
 
         public async Task<IEnumerable<PermissionPolicy>> GetAllAsync()
@@ -46,20 +47,18 @@ namespace trial.Repositories
             await _context.SaveChangesAsync();
         }
 
+        public async Task<IReadOnlyCollection<PermissionPolicy>> GetByNoteIdAsync(Guid noteId)
+        {
+            return await _context.PermissionPolicies
+                .Include(p => p.User)
+                .Where(p => p.NoteId == noteId)
+                .OrderBy(p => p.User!.Username)
+                .ToListAsync();
+        }
+
         public async Task<bool> ExistsAsync(int id)
         {
             return await _context.PermissionPolicies.AnyAsync(u => u.Id == id);
-        }
-
-        public async Task<IEnumerable<Guid>> GetAccessibleNotesByUserIdAsync(Guid userId)
-        {
-            return await _context.Notes
-                .Where(n => 
-                    n.CreatedByUserId == userId ||
-                    n.PermissionPolicies.Any(p => p.UserId == userId)
-                )
-                .Select(n => n.Id)
-                .ToListAsync();
         }
     }
 }

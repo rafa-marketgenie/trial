@@ -17,7 +17,7 @@ namespace trial.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.0")
+                .HasAnnotation("ProductVersion", "8.0.34")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -76,7 +76,12 @@ namespace trial.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
 
                     b.ToTable("NoteGroups");
                 });
@@ -152,11 +157,22 @@ namespace trial.Migrations
 
                     b.HasOne("trial.Models.NoteGroup", "NoteGroup")
                         .WithMany("GroupNotes")
-                        .HasForeignKey("GroupId");
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("CreatedBy");
 
                     b.Navigation("NoteGroup");
+                });
+
+            modelBuilder.Entity("trial.Models.NoteGroup", b =>
+                {
+                    b.HasOne("trial.Models.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("trial.Models.PermissionPolicy", b =>

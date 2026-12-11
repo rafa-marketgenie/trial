@@ -31,22 +31,23 @@ namespace trial.Data
                       .WithMany(u => u.Notes)
                       .HasForeignKey(n => n.CreatedByUserId)
                       .OnDelete(DeleteBehavior.Restrict); 
-                // More?
+                // Deleting a group keeps its notes, they just become ungrouped.
                 entity.HasOne(n => n.NoteGroup)
                       .WithMany(g => g.GroupNotes)
-                      .HasForeignKey(n => n.GroupId);
+                      .HasForeignKey(n => n.GroupId)
+                      .OnDelete(DeleteBehavior.SetNull);
 
             });
             modelBuilder.Entity<NoteGroup>(entity =>
             {
-                
+                // A user's own groups go with them.
+                entity.HasOne(g => g.Owner)
+                      .WithMany()
+                      .HasForeignKey(g => g.OwnerId)
+                      .OnDelete(DeleteBehavior.Cascade);
             });
             modelBuilder.Entity<PermissionPolicy>(entity =>
             {
-                // entity.HasOne(p => p.Owner)
-                //       .WithMany(u => u.GivenPermissions)
-                //       .HasForeignKey(p => p.OwnerId)
-                //       .OnDelete(DeleteBehavior.NoAction);
                 entity.HasOne(p => p.User)
                       .WithMany(u => u.ReceivedPermissions)
                       .HasForeignKey(p => p.UserId)
@@ -56,7 +57,6 @@ namespace trial.Data
                       .HasForeignKey(p => p.NoteId)
                       .OnDelete(DeleteBehavior.Cascade);
 
-                // entity.HasIndex(p => new { p.OwnerId, p.GuestId, p.NoteId })
                 entity.HasIndex(p => new { p.UserId, p.NoteId })
                       .IsUnique();
             });

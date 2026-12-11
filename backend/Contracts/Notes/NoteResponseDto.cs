@@ -1,3 +1,5 @@
+using trial.Models;
+
 namespace trial.Contracts.Notes
 {
     public class NoteResponseDto
@@ -15,5 +17,8 @@ namespace trial.Contracts.Notes
         public DateTime CreatedAt { get; set; }
 
         public DateTime UpdatedAt { get; set; }
+
+        // The caller's access: View, Edit or Owner. Lets the UI hide what the user can't do.
+        public NoteAccess Access { get; set; }
     }
 }

@@ -4,83 +4,50 @@ using trial.Repositories;
 
 namespace trial.Services
 {
+    // Authorization rules for notes live here, in one place:
+    //   no access          -> KeyNotFoundException (404, so note IDs of other users aren't confirmed)
+    //   access, too little -> UnauthorizedAccessException (403)
+    // Program.cs maps both exceptions to status codes.
     public class NoteService : INoteService
     {
         private readonly INoteRepository _noteRepository;
         private readonly INoteGroupRepository _noteGroupRepository;
+        private readonly IPermissionPolicyRepository _permissionPolicyRepository;
 
-        public NoteService(INoteRepository noteRepository, INoteGroupRepository noteGroupRepository)
+        public NoteService(INoteRepository noteRepository, INoteGroupRepository noteGroupRepository, IPermissionPolicyRepository permissionPolicyRepository)
         {
             _noteRepository = noteRepository;
             _noteGroupRepository = noteGroupRepository;
+            _permissionPolicyRepository = permissionPolicyRepository;
         }
 
-        public async Task<IReadOnlyCollection<NoteResponseDto>> GetAllNotesAsync()
+        // Your notes and the notes shared with you; each says your access level.
+        public async Task<IReadOnlyCollection<NoteResponseDto>> GetAllNotesAsync(Guid actorUserId)
         {
-            var notes = await _noteRepository.GetAllAsync();
-            return notes.Select(n => new NoteResponseDto
-            {
-                Id = n.Id,
-                Title = n.Title,
-                Content = n.Content,
-                CreatedAt = n.CreatedAt,
-                UpdatedAt = n.UpdatedAt,
-                GroupId = n.GroupId,
-                CreatedByUserId = n.CreatedByUserId
-            }).ToList();
+            var notes = await _noteRepository.GetAccessibleByUserIdAsync(actorUserId);
+            return notes.Select(n => ToDto(n, AccessOf(n, actorUserId))).ToList();
         }
 
-        public async Task<NoteResponseDto?> GetNoteByIdAsync(Guid id)
+        public async Task<NoteResponseDto> GetNoteByIdAsync(Guid id, Guid actorUserId)
         {
-            var note = await _noteRepository.GetByIdAsync(id);
-            if (note == null) return null;
-
-            return new NoteResponseDto
-            {
-                Id = note.Id,
-                Title = note.Title,
-                Content = note.Content,
-                CreatedAt = note.CreatedAt,
-                UpdatedAt = note.UpdatedAt,
-                GroupId = note.GroupId,
-                CreatedByUserId = note.CreatedByUserId
-            };
+            var (note, access) = await GetNoteWithAccessAsync(id, actorUserId, NoteAccess.View);
+            return ToDto(note, access);
         }
 
-        public async Task<IReadOnlyCollection<NoteResponseDto>> SearchNotesAsync(string? phrase)
+        public async Task<IReadOnlyCollection<NoteResponseDto>> SearchNotesAsync(string? phrase, Guid actorUserId)
         {
-            // TODO search in only accessible notes?
-            if(string.IsNullOrWhiteSpace(phrase))
+            if (string.IsNullOrWhiteSpace(phrase))
             {
                 return new List<NoteResponseDto>();
             }
 
-            var notes = await _noteRepository.SearchNotesByPhraseAsync(phrase);
-
-            return notes.Select(n => new NoteResponseDto
-            {
-                Id = n.Id,
-                Title = n.Title,
-                Content = n.Content,
-                CreatedAt = n.CreatedAt,
-                UpdatedAt = n.UpdatedAt,
-                GroupId = n.GroupId,
-                CreatedByUserId = n.CreatedByUserId
-            }).ToList();
+            var notes = await _noteRepository.SearchNotesByPhraseAsync(phrase, actorUserId);
+            return notes.Select(n => ToDto(n, AccessOf(n, actorUserId))).ToList();
         }
 
         public async Task<NoteResponseDto> CreateNoteAsync(CreateNoteRequestDto request, Guid actorUserId)
         {
-            NoteGroup? noteGroup = null;
-
-            if (request.GroupId.HasValue)
-            {
-                noteGroup = await _noteGroupRepository.GetByIdAsync(request.GroupId.Value);
-                if (noteGroup == null)
-                {
-                    throw new ArgumentException($"Note group with ID {request.GroupId} does not exist.");
-                }
-            }
+            await EnsureGroupUsableAsync(request.GroupId, actorUserId);
 
             var note = new Note
             {
@@ -93,67 +60,83 @@ namespace trial.Services
             };
 
             await _noteRepository.AddAsync(note);
-
-            return new NoteResponseDto
-            {
-                Id = note.Id,
-                Title = note.Title,
-                Content = note.Content,
-                CreatedAt = note.CreatedAt,
-                UpdatedAt = note.UpdatedAt,
-                GroupId = note.GroupId,
-                CreatedByUserId = note.CreatedByUserId
-            };
+            return ToDto(note, NoteAccess.Owner);
         }
 
-        public async Task<bool> UpdateNoteAsync(Guid id, UpdateNoteRequestDto request, Guid actorUserId)
+        // PUT = full replacement: every field is written, GroupId null means "no group".
+        // Groups are the owner's way of organizing, so only the owner may change a note's group;
+        // an editor must send the current GroupId back unchanged.
+        public async Task UpdateNoteAsync(Guid id, UpdateNoteRequestDto request, Guid actorUserId)
         {
-            var note = await _noteRepository.GetByIdAsync(id);
-            if (note == null) return false;
+            var (note, access) = await GetNoteWithAccessAsync(id, actorUserId, NoteAccess.Edit);
 
-            // TODO implement permission check
-            // if (actorUserId != note.CreatedByUserId) return false;
+            if (request.GroupId != note.GroupId)
+            {
+                if (access != NoteAccess.Owner)
+                    throw new UnauthorizedAccessException("Only the note's owner can change its group.");
+                await EnsureGroupUsableAsync(request.GroupId, actorUserId);
+            }
 
-
-            note.Title = request.Title ?? note.Title;
-            note.Content = request.Content ?? note.Content;
+            note.Title = request.Title;
+            note.Content = request.Content;
+            note.GroupId = request.GroupId;
             note.UpdatedAt = DateTime.UtcNow;
 
             await _noteRepository.UpdateAsync(note);
-            return true;
         }
 
-        public async Task<bool> DeleteNoteAsync(Guid id, Guid actorUserId)
+        public async Task DeleteNoteAsync(Guid id, Guid actorUserId)
         {
-            var note = await _noteRepository.GetByIdAsync(id);
-            if (note == null) return false;
-
-            if (actorUserId != note.CreatedByUserId) return false;
-
-
+            var (note, _) = await GetNoteWithAccessAsync(id, actorUserId, NoteAccess.Owner);
             await _noteRepository.DeleteAsync(note);
-            return true;
         }
 
-        public async Task<IReadOnlyCollection<NoteResponseDto>> GetNotesByCreatedByUserIdAsync(Guid userId, Guid actorUserId)
+        // Loads the note and checks the actor has at least `required` access, from the database.
+        private async Task<(Note Note, NoteAccess Access)> GetNoteWithAccessAsync(Guid noteId, Guid actorUserId, NoteAccess required)
         {
-            if (userId != actorUserId)
+            var note = await _noteRepository.GetByIdAsync(noteId)
+                ?? throw new KeyNotFoundException("Note not found.");
+
+            var access = NoteAccess.Owner;
+            if (note.CreatedByUserId != actorUserId)
             {
-                // TODO maybe get accessible notes of other users if permission given
-                return new List<NoteResponseDto>();
+                var policy = (await _permissionPolicyRepository.FindAsync(p => p.NoteId == noteId && p.UserId == actorUserId)).FirstOrDefault();
+                access = policy == null ? NoteAccess.None : AccessOf(policy.PermissionType);
             }
 
-            var notes = await _noteRepository.GetNotesByCreatedByUserIdAsync(userId);
-            return notes.Select(n => new NoteResponseDto
-            {
-                Id = n.Id,
-                Title = n.Title,
-                Content = n.Content,
-                CreatedAt = n.CreatedAt,
-                UpdatedAt = n.UpdatedAt,
-                GroupId = n.GroupId,
-                CreatedByUserId = n.CreatedByUserId
-            }).ToList();
+            if (access == NoteAccess.None) throw new KeyNotFoundException("Note not found.");
+            if (access < required) throw new UnauthorizedAccessException($"This action requires {required} access to the note.");
+            return (note, access);
         }
+
+        private async Task EnsureGroupUsableAsync(int? groupId, Guid actorUserId)
+        {
+            if (groupId == null) return;
+            var group = await _noteGroupRepository.GetByIdAsync(groupId.Value);
+            if (group == null || !group.IsVisibleTo(actorUserId))
+                throw new ArgumentException($"Note group with ID {groupId} does not exist.");
+        }
+
+        // For notes loaded through NoteRepository.AccessibleBy, whose PermissionPolicies are
+        // pre-filtered to the user's own share.
+        private static NoteAccess AccessOf(Note n, Guid userId) =>
+            n.CreatedByUserId == userId ? NoteAccess.Owner
+            : n.PermissionPolicies.FirstOrDefault() is { } policy ? AccessOf(policy.PermissionType)
+            : NoteAccess.None;
+
+        private static NoteAccess AccessOf(PermissionType type) =>
+            type == PermissionType.Edit ? NoteAccess.Edit : NoteAccess.View;
+
+        private static NoteResponseDto ToDto(Note n, NoteAccess access) => new()
+        {
+            Id = n.Id,
+            Title = n.Title,
+            Content = n.Content,
+            CreatedAt = n.CreatedAt,
+            UpdatedAt = n.UpdatedAt,
+            GroupId = n.GroupId,
+            CreatedByUserId = n.CreatedByUserId,
+            Access = access
+        };
     }
 }

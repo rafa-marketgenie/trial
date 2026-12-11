@@ -4,8 +4,9 @@ import Button from '../ui/Button';
 import { useToast } from '../ui/Toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { getAll } from '../../api/users';
-import { grant, remove } from '../../api/permissions';
-import { Search } from 'lucide-react';
+import { getForNote, grant, remove } from '../../api/permissions';
+import PermissionBadge from './PermissionBadge';
+import { Search, X } from 'lucide-react';
 
 /**
  * ShareModal — Modal dialog for sharing a note with other users.
@@ -20,12 +21,21 @@ export default function ShareModal({ isOpen, onClose, noteId }) {
   const { addToast } = useToast();
 
   const [users, setUsers] = useState([]);
+  const [shares, setShares] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUser, setSelectedUser] = useState(null);
   const [permissionType, setPermissionType] = useState('View');
   const [loading, setLoading] = useState(false);
 
-  // Fetch all users (excluding current) when modal opens
+  const loadShares = useCallback(async () => {
+    try {
+      setShares(await getForNote(noteId));
+    } catch {
+      addToast('Failed to load current shares', 'error');
+    }
+  }, [noteId, addToast]);
+
+  // Fetch all users (excluding current) and the note's current shares when modal opens
   useEffect(() => {
     if (!isOpen) return;
 
@@ -45,6 +55,7 @@ export default function ShareModal({ isOpen, onClose, noteId }) {
     }
 
     fetchUsers();
+    loadShares();
 
     // Reset state on open
     setSearchQuery('');
@@ -54,16 +65,15 @@ export default function ShareModal({ isOpen, onClose, noteId }) {
     return () => {
       cancelled = true;
     };
-  }, [isOpen, user?.id, addToast]);
+  }, [isOpen, user?.id, addToast, loadShares]);
 
-  // Filter users by search query
+  // Filter users by search query, leaving out people who already have access
+  const sharedIds = new Set(shares.map((s) => String(s.userId)));
   const filteredUsers = users.filter((u) => {
+    if (sharedIds.has(String(u.id))) return false;
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
-    return (
-      u.username.toLowerCase().includes(q) ||
-      u.email.toLowerCase().includes(q)
-    );
+    return u.username.toLowerCase().includes(q);
   });
 
   const handleShare = useCallback(async () => {
@@ -75,27 +85,67 @@ export default function ShareModal({ isOpen, onClose, noteId }) {
     setLoading(true);
     try {
       await grant({
-        GuestId: selectedUser.id,
+        UserId: selectedUser.id,
         NoteId: noteId,
         PermissionType: permissionType,
       });
       addToast(`Shared with ${selectedUser.username} (${permissionType})`, 'success');
       setSelectedUser(null);
+      loadShares();
     } catch (err) {
       addToast('Failed to share note', 'error');
     } finally {
       setLoading(false);
     }
-  }, [selectedUser, noteId, permissionType, addToast]);
+  }, [selectedUser, noteId, permissionType, addToast, loadShares]);
+
+  const handleRevoke = useCallback(
+    async (share) => {
+      try {
+        await remove(share.id);
+        addToast(`Stopped sharing with ${share.username}`, 'success');
+        loadShares();
+      } catch {
+        addToast('Failed to remove access', 'error');
+      }
+    },
+    [addToast, loadShares],
+  );
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Share Note" size="md">
+      {/* Who already has access */}
+      {shares.length > 0 && (
+        <>
+          <div className="share-section-title">Shared with</div>
+          <div className="share-current-list">
+            {shares.map((s) => (
+              <div key={s.id} className="share-current-item">
+                <div className="share-user-info">
+                  <span className="share-user-name">{s.username}</span>
+                </div>
+                <PermissionBadge type={s.permissionType} />
+                <button
+                  type="button"
+                  className="note-card-action danger"
+                  onClick={() => handleRevoke(s)}
+                  title={`Stop sharing with ${s.username}`}
+                  aria-label={`Stop sharing with ${s.username}`}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
       {/* Search */}
       <div className="share-modal-search">
         <Search size={16} aria-hidden="true" />
         <input
           type="text"
-          placeholder="Search users by name or email…"
+          placeholder="Search users by name…"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
@@ -120,7 +170,6 @@ export default function ShareModal({ isOpen, onClose, noteId }) {
             </div>
             <div className="share-user-info">
               <span className="share-user-name">{u.username}</span>
-              <span className="share-user-email">{u.email}</span>
             </div>
           </div>
         ))}

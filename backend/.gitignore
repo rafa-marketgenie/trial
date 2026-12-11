@@ -1,2 +1,4 @@
 bin/
 obj/
+# stray build/publish output that was once committed
+net8.0/

@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
-using trial.utils;
 using trial.Models;
 using trial.Services;
 using trial.Contracts.Permissions;
@@ -26,35 +25,33 @@ namespace trial.Controllers
         [HttpGet("{id}")]
         public async Task<ActionResult<PermissionPolicyResponseDto>> GetById(int id)
         {
-            var actorUserId = User.GetUserId();
-            var policy = await _permissionPolicyService.GetPermissionPolicyAsync(id, actorUserId);
-            if (policy == null) return NotFound();
-            return Ok(policy);
+            return Ok(await _permissionPolicyService.GetPermissionPolicyAsync(id, User.GetUserId()));
+        }
+
+        [HttpGet("note/{noteId}")]
+        public async Task<ActionResult<IReadOnlyCollection<PermissionPolicyResponseDto>>> GetForNote(Guid noteId)
+        {
+            return Ok(await _permissionPolicyService.GetSharesForNoteAsync(noteId, User.GetUserId()));
         }
 
         [HttpPost]
         public async Task<ActionResult<PermissionPolicyResponseDto>> Create([FromBody] GrantPermissionRequestDto request)
         {
-            var actorUserId = User.GetUserId();
-            var policy = await _permissionPolicyService.GrantPermissionAsync(request, actorUserId);
+            var policy = await _permissionPolicyService.GrantPermissionAsync(request, User.GetUserId());
             return CreatedAtAction(nameof(GetById), new { id = policy.Id }, policy);
         }
 
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(int id, [FromBody] UpdatePermissionRequestDto request)
         {
-            var actorUserId = User.GetUserId();
-            var success = await _permissionPolicyService.UpdatePermissionPolicyAsync(id, request, actorUserId);
-            if (!success) return NotFound();
+            await _permissionPolicyService.UpdatePermissionPolicyAsync(id, request, User.GetUserId());
             return NoContent();
         }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var actorUserId = User.GetUserId();
-            var success = await _permissionPolicyService.DeletePermissionPolicyAsync(id, actorUserId);
-            if (!success) return NotFound();
+            await _permissionPolicyService.DeletePermissionPolicyAsync(id, User.GetUserId());
             return NoContent();
         }
     }

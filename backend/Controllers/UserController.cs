@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
-using trial.utils;
 using trial.Models;
 using trial.Services;
 using trial.Contracts.Users;
@@ -34,41 +33,23 @@ namespace trial.Controllers
         [HttpGet("{id}")]
         public async Task<ActionResult<UserResponseDto>> GetById(Guid id)
         {
-            var user = await _userService.GetUserByIdAsync(id);
+            var user = await _userService.GetUserByIdAsync(id, User.GetUserId());
             if (user == null) return NotFound();
             return Ok(user);
         }
 
-        // [HttpPost]
-        // public async Task<ActionResult<UserResponseDto>> Create([FromBody] CreateUserRequestDto request)
-        // {
-        //     var user = await _userService.CreateUserAsync(request);
-        //     if (user == null) return BadRequest("Username or email already exists.");
-        //     return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
-        // }
-        
-        [HttpPut("{id}")]
+        // PATCH: only the fields sent are changed. 409 if the new username or email is taken,
+        // 403 for someone else's account. Changing Password requires CurrentPassword.
+        [HttpPatch("{id}")]
         public async Task<ActionResult<UserResponseDto>> Update(Guid id, [FromBody] UpdateUserRequestDto request)
         {
-            var actorUserId = User.GetUserId();
-
-            var updatedUser = await _userService.UpdateUserAsync(id, request, actorUserId);
-            if (updatedUser == false) return NotFound();
-            return Ok(updatedUser);
+            return Ok(await _userService.UpdateUserAsync(id, request, User.GetUserId()));
         }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(Guid id)
         {
-            var actorUserId = User.GetUserId();
-
-            var success = await _userService.DeleteUserAsync(id, actorUserId);
-            
-            if (!success) 
-            {
-                return NotFound();
-            }
-            
+            await _userService.DeleteUserAsync(id, User.GetUserId());
             return NoContent();
         }
     }

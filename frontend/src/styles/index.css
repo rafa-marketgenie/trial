@@ -1285,11 +1285,6 @@ a:hover {
   color: var(--text-primary);
 }
 
-.share-user-email {
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
-
 .share-permission-select {
   display: flex;
   gap: var(--space-sm);
@@ -1337,6 +1332,11 @@ a:hover {
 
 .share-current-item .share-user-info {
   flex: 1;
+}
+
+/* Revoke button reuses .note-card-action, which is hidden until a note card is hovered */
+.share-current-item .note-card-action {
+  opacity: 1;
 }
 
 .share-section-title {
