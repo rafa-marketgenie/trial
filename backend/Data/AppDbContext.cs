@@ -31,10 +31,11 @@ namespace trial.Data
                       .WithMany(u => u.Notes)
                       .HasForeignKey(n => n.CreatedByUserId)
                       .OnDelete(DeleteBehavior.Restrict); 
-                // More?
+                // Deleting a group keeps its notes, they just become ungrouped.
                 entity.HasOne(n => n.NoteGroup)
                       .WithMany(g => g.GroupNotes)
-                      .HasForeignKey(n => n.GroupId);
+                      .HasForeignKey(n => n.GroupId)
+                      .OnDelete(DeleteBehavior.SetNull);
 
             });
             modelBuilder.Entity<NoteGroup>(entity =>

@@ -1,6 +1,7 @@
 using trial.Contracts.Permissions;
 using trial.Models;
 using trial.Repositories;
+using trial.Utils;
 
 namespace trial.Services
 {
@@ -10,11 +11,13 @@ namespace trial.Services
     {
         private readonly IPermissionPolicyRepository _permissionPolicyRepository;
         private readonly INoteRepository _noteRepository;
+        private readonly IUserRepository _userRepository;
 
-        public PermissionPolicyService(IPermissionPolicyRepository permissionPolicyRepository, INoteRepository noteRepository)
+        public PermissionPolicyService(IPermissionPolicyRepository permissionPolicyRepository, INoteRepository noteRepository, IUserRepository userRepository)
         {
             _permissionPolicyRepository = permissionPolicyRepository;
             _noteRepository = noteRepository;
+            _userRepository = userRepository;
         }
 
         public async Task<PermissionPolicyResponseDto> GetPermissionPolicyAsync(int id, Guid actorUserId)
@@ -31,6 +34,15 @@ namespace trial.Services
         public async Task<PermissionPolicyResponseDto> GrantPermissionAsync(GrantPermissionRequestDto request, Guid actorUserId)
         {
             await EnsureNoteOwnerAsync(request.NoteId, actorUserId);
+
+            if (request.UserId == actorUserId)
+                throw new ArgumentException("You already own this note.");
+            if (!await _userRepository.ExistsAsync(request.UserId))
+                throw new KeyNotFoundException("User not found.");
+            // ponytail: check-then-insert; two simultaneous identical grants can still hit the unique
+            // index and return 500. Catch DbUpdateException here if that ever shows up in practice.
+            if ((await _permissionPolicyRepository.FindAsync(p => p.NoteId == request.NoteId && p.UserId == request.UserId)).Any())
+                throw new ConflictException("This note is already shared with that user. Update the existing share instead.");
 
             var newPolicy = new PermissionPolicy
             {

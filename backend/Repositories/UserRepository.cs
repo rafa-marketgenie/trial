@@ -40,10 +40,20 @@ namespace trial.Repositories
             await _context.SaveChangesAsync();
         }
 
+        // Deleting a user also deletes their notes (the shares on those notes cascade in the DB)
+        // and the shares they received. Done here, not as FK cascades, because SQL Server refuses
+        // two cascade paths into PermissionPolicies (Users -> Notes -> PermissionPolicies and
+        // Users -> PermissionPolicies). One transaction, so a failure leaves nothing half-deleted.
         public async Task DeleteAsync(User entity)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            await _context.PermissionPolicies.Where(p => p.UserId == entity.Id).ExecuteDeleteAsync();
+            await _context.Notes.Where(n => n.CreatedByUserId == entity.Id).ExecuteDeleteAsync();
             _context.Users.Remove(entity);
             await _context.SaveChangesAsync();
+
+            await transaction.CommitAsync();
         }
 
         public async Task<bool> ExistsAsync(Guid id)

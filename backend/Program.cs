@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using trial.Data;
 using trial.Repositories;
 using trial.Services;
+using trial.Utils;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
@@ -73,6 +74,7 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
         KeyNotFoundException => StatusCodes.Status404NotFound,
         UnauthorizedAccessException => StatusCodes.Status403Forbidden,
         ArgumentException => StatusCodes.Status400BadRequest,
+        ConflictException => StatusCodes.Status409Conflict,
         _ => StatusCodes.Status500InternalServerError
     };
     var title = status == StatusCodes.Status500InternalServerError ? "An unexpected error occurred." : error!.Message;
