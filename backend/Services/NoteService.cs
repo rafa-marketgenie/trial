@@ -28,10 +28,11 @@ namespace trial.Services
             return notes.Select(n => ToDto(n, AccessOf(n, actorUserId))).ToList();
         }
 
-        public async Task<NoteResponseDto> GetNoteByIdAsync(Guid id, Guid actorUserId)
+        // `access` comes from the caller's JWT claim (see NotesController.GetById).
+        public async Task<NoteResponseDto?> GetNoteByIdAsync(Guid id, NoteAccess access)
         {
-            var (note, access) = await GetNoteWithAccessAsync(id, actorUserId, NoteAccess.View);
-            return ToDto(note, access);
+            var note = await _noteRepository.GetByIdAsync(id);
+            return note == null ? null : ToDto(note, access);
         }
 
         public async Task<IReadOnlyCollection<NoteResponseDto>> SearchNotesAsync(string? phrase, Guid actorUserId)
@@ -91,7 +92,8 @@ namespace trial.Services
             await _noteRepository.DeleteAsync(note);
         }
 
-        // Loads the note and checks the actor has at least `required` access, from the database.
+        // Loads the note and checks the actor has at least `required` access. Reads the DB, not the JWT,
+        // so a share revoked a second ago is already refused for writes.
         private async Task<(Note Note, NoteAccess Access)> GetNoteWithAccessAsync(Guid noteId, Guid actorUserId, NoteAccess required)
         {
             var note = await _noteRepository.GetByIdAsync(noteId)

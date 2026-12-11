@@ -16,3 +16,8 @@ export async function register(username, email, password) {
   });
   return response.data;
 }
+
+// Revokes this browser's refresh token (httpOnly cookie, sent automatically).
+export async function logout() {
+  await client.post('/Auth/logout');
+}

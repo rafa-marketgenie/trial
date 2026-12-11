@@ -7,7 +7,7 @@ namespace trial.Services
     {
         Task<IReadOnlyCollection<NoteResponseDto>> GetAllNotesAsync(Guid actorUserId);
 
-        Task<NoteResponseDto> GetNoteByIdAsync(Guid id, Guid actorUserId);
+        Task<NoteResponseDto?> GetNoteByIdAsync(Guid id, NoteAccess access);
 
         Task<IReadOnlyCollection<NoteResponseDto>> SearchNotesAsync(string? phrase, Guid actorUserId);
 

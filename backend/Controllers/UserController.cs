@@ -17,10 +17,12 @@ namespace trial.Controllers
     public class UserController : ControllerBase
     {
         private readonly IUserService _userService;
+        private readonly TokenService _tokenService;
 
-        public UserController(IUserService userService)
+        public UserController(IUserService userService, TokenService tokenService)
         {
             _userService = userService;
+            _tokenService = tokenService;
         }
 
         [HttpGet]
@@ -38,18 +40,31 @@ namespace trial.Controllers
             return Ok(user);
         }
 
-        // PATCH: only the fields sent are changed. 409 if the new username or email is taken,
-        // 403 for someone else's account. Changing Password requires CurrentPassword.
+        // PATCH: only the fields sent are changed. Returns a fresh access token in X-Access-Token,
+        // since the username claim may have changed. A password change also signs out every other
+        // device and gives this browser a new refresh cookie.
         [HttpPatch("{id}")]
         public async Task<ActionResult<UserResponseDto>> Update(Guid id, [FromBody] UpdateUserRequestDto request)
         {
-            return Ok(await _userService.UpdateUserAsync(id, request, User.GetUserId()));
+            var actorUserId = User.GetUserId();
+            var updatedUser = await _userService.UpdateUserAsync(id, request, actorUserId);
+
+            if (!string.IsNullOrEmpty(request.Password))
+            {
+                await _tokenService.RevokeAllRefreshTokensAsync(actorUserId);
+                await _tokenService.StartSessionAsync(Response, actorUserId);
+            }
+            Response.Headers[TokenService.AccessTokenHeader] =
+                await _tokenService.IssueAccessTokenAsync(actorUserId, updatedUser.Username);
+
+            return Ok(updatedUser);
         }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(Guid id)
         {
             await _userService.DeleteUserAsync(id, User.GetUserId());
+            TokenService.ClearRefreshCookie(Response); // the DB rows went with the user
             return NoContent();
         }
     }

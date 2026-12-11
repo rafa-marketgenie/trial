@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using trial.Models;
+using trial.Services;
 
 namespace trial.Utils
 {
@@ -16,10 +18,15 @@ namespace trial.Utils
             throw new InvalidOperationException("User ID claim is missing or invalid.");
         }
 
-        public static bool CheckNotePermission(this ClaimsPrincipal user, Guid noteId)
+        // Access level as recorded in the JWT when it was issued. May be up to one token lifetime stale,
+        // so use it only to authorize reads; writes re-check the database.
+        public static NoteAccess GetNoteAccess(this ClaimsPrincipal user, Guid noteId)
         {
-            var accessibleNotes = user.FindAll("accessible_notes").Select(c => c.Value);
-            return accessibleNotes.Contains(noteId.ToString());
+            var prefix = noteId + ":";
+            var value = user.FindAll(TokenService.NoteAccessClaim)
+                .Select(c => c.Value)
+                .FirstOrDefault(v => v.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+            return value != null && Enum.TryParse(value[prefix.Length..], out NoteAccess access) ? access : NoteAccess.None;
         }
     }
 }

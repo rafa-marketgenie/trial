@@ -15,6 +15,8 @@ namespace trial.Data
 
         public DbSet<PermissionPolicy> PermissionPolicies {get; set;}
 
+        public DbSet<RefreshToken> RefreshTokens {get; set;}
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -59,6 +61,14 @@ namespace trial.Data
 
                 entity.HasIndex(p => new { p.UserId, p.NoteId })
                       .IsUnique();
+            });
+            modelBuilder.Entity<RefreshToken>(entity =>
+            {
+                entity.HasIndex(t => t.TokenHash).IsUnique();
+                entity.HasOne(t => t.User)
+                      .WithMany()
+                      .HasForeignKey(t => t.UserId)
+                      .OnDelete(DeleteBehavior.Cascade);
             });
 
         }

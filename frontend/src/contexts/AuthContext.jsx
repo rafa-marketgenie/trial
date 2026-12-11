@@ -67,7 +67,9 @@ export function AuthProvider({ children }) {
     setUser(decodeToken(jwt));
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    // Best effort: even if the server can't be reached, sign out locally.
+    await authApi.logout().catch(() => {});
     localStorage.removeItem('auth_token');
     localStorage.removeItem('note_positions');
     setToken(null);
