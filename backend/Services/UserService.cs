@@ -13,7 +13,7 @@ namespace trial.Services
             _userRepository = userRepository;
         }
 
-        public async Task<UserResponseDto?> GetUserByIdAsync(Guid id)
+        public async Task<UserResponseDto?> GetUserByIdAsync(Guid id, Guid actorUserId)
         {
             var user = await _userRepository.GetByIdAsync(id);
             if (user == null) return null;
@@ -22,7 +22,7 @@ namespace trial.Services
             {
                 Id = user.Id,
                 Username = user.Username,
-                Email = user.Email,
+                Email = id == actorUserId ? user.Email : null,
                 CreatedAt = user.CreatedAt
             };
         }
@@ -32,8 +32,7 @@ namespace trial.Services
             var users = await _userRepository.GetAllAsync();
             return users.Select(u => new UserSummaryDto{
                 Id = u.Id,
-                Username = u.Username,
-                Email = u.Email
+                Username = u.Username
             }).ToList();
         }
 

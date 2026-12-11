@@ -5,7 +5,7 @@ namespace trial.Services
 {
     public interface IUserService
     {
-        Task<UserResponseDto?> GetUserByIdAsync(Guid id);
+        Task<UserResponseDto?> GetUserByIdAsync(Guid id, Guid actorUserId);
 
         Task<IReadOnlyCollection<UserSummaryDto>> GetAllUsersAsync();
 

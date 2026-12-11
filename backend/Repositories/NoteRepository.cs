@@ -65,11 +65,20 @@ namespace trial.Repositories
                 .ToListAsync();
         }
 
-        public async Task<IReadOnlyCollection<Note>> SearchNotesByPhraseAsync(string phrase)
+        public async Task<IReadOnlyCollection<Note>> GetAccessibleByUserIdAsync(Guid userId)
         {
-            return await _context.Notes
+            return await AccessibleBy(userId).ToListAsync();
+        }
+
+        public async Task<IReadOnlyCollection<Note>> SearchNotesByPhraseAsync(string phrase, Guid userId)
+        {
+            return await AccessibleBy(userId)
                 .Where(n => n.Title.Contains(phrase) || n.Content.Contains(phrase))
                 .ToListAsync();
         }
+
+        // Notes the user owns or has any share on.
+        private IQueryable<Note> AccessibleBy(Guid userId) =>
+            _context.Notes.Where(n => n.CreatedByUserId == userId || n.PermissionPolicies.Any(p => p.UserId == userId));
     }
 }

@@ -8,6 +8,7 @@ namespace trial.Repositories
 
         public Task<IReadOnlyCollection<Note>> GetNotesByNoteGroupIdAsync(int noteGroupId);
 
-        public Task<IReadOnlyCollection<Note>> SearchNotesByPhraseAsync(string phrase);
+        public Task<IReadOnlyCollection<Note>> SearchNotesByPhraseAsync(string phrase, Guid userId);
+        public Task<IReadOnlyCollection<Note>> GetAccessibleByUserIdAsync(Guid userId);
     }
 }

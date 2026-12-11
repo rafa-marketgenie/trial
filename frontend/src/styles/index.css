@@ -1285,11 +1285,6 @@ a:hover {
   color: var(--text-primary);
 }
 
-.share-user-email {
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
-
 .share-permission-select {
   display: flex;
   gap: var(--space-sm);

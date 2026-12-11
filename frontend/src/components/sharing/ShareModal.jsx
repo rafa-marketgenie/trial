@@ -60,10 +60,7 @@ export default function ShareModal({ isOpen, onClose, noteId }) {
   const filteredUsers = users.filter((u) => {
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
-    return (
-      u.username.toLowerCase().includes(q) ||
-      u.email.toLowerCase().includes(q)
-    );
+    return u.username.toLowerCase().includes(q);
   });
 
   const handleShare = useCallback(async () => {
@@ -95,7 +92,7 @@ export default function ShareModal({ isOpen, onClose, noteId }) {
         <Search size={16} aria-hidden="true" />
         <input
           type="text"
-          placeholder="Search users by name or email…"
+          placeholder="Search users by name…"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
@@ -120,7 +117,6 @@ export default function ShareModal({ isOpen, onClose, noteId }) {
             </div>
             <div className="share-user-info">
               <span className="share-user-name">{u.username}</span>
-              <span className="share-user-email">{u.email}</span>
             </div>
           </div>
         ))}

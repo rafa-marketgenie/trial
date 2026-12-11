@@ -11,7 +11,9 @@ namespace trial.Utils
             {
                 return id;
             }
-            throw new UnauthorizedAccessException("User ID claim is missing or invalid.");
+            // Every token we issue carries this claim, so reaching here is a server bug, not a client error.
+            // (UnauthorizedAccessException is reserved for 403 responses, see Program.cs.)
+            throw new InvalidOperationException("User ID claim is missing or invalid.");
         }
     }
 }

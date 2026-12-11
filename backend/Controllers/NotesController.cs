@@ -26,29 +26,29 @@ namespace trial.Controllers
         [HttpGet]
         public async Task<ActionResult<IReadOnlyCollection<NoteResponseDto>>> GetAll()
         {
-            var notes = await _noteService.GetAllNotesAsync();
+            var notes = await _noteService.GetAllNotesAsync(User.GetUserId());
             return Ok(notes);
         }
 
         [HttpGet("{id}")]
         public async Task<ActionResult<NoteResponseDto>> GetById(Guid id)
         {
-            var note = await _noteService.GetNoteByIdAsync(id);
-            if (note == null) return NotFound();
-            return Ok(note);
+            return Ok(await _noteService.GetNoteByIdAsync(id, User.GetUserId()));
         }
 
         [HttpGet("user/{userId}")]
         public async Task<ActionResult<IReadOnlyCollection<NoteResponseDto>>> GetByUserId(Guid userId)
         {
-            var notes = await _noteService.GetNotesByCreatedByUserIdAsync(userId);
+            var actorUserId = User.GetUserId();
+
+            var notes = await _noteService.GetNotesByCreatedByUserIdAsync(userId, actorUserId);
             return Ok(notes);
         }
 
         [HttpGet("search")]
         public async Task<ActionResult<IReadOnlyCollection<NoteResponseDto>>> Search([FromQuery] string query)
         {
-            var notes = await _noteService.SearchNotesAsync(query);
+            var notes = await _noteService.SearchNotesAsync(query, User.GetUserId());
             return Ok(notes);
         }
 
@@ -63,18 +63,14 @@ namespace trial.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateNoteRequestDto request)
         {
-            var actorUserId = User.GetUserId();
-            var success = await _noteService.UpdateNoteAsync(id, request, actorUserId);
-            if (!success) return NotFound();
+            await _noteService.UpdateNoteAsync(id, request, User.GetUserId());
             return NoContent();
         }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(Guid id)
         {
-            var actorUserId = User.GetUserId();
-            var success = await _noteService.DeleteNoteAsync(id, actorUserId);
-            if (!success) return NotFound();
+            await _noteService.DeleteNoteAsync(id, User.GetUserId());
             return NoContent();
         }
     }

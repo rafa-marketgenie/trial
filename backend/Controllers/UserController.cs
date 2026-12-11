@@ -34,7 +34,7 @@ namespace trial.Controllers
         [HttpGet("{id}")]
         public async Task<ActionResult<UserResponseDto>> GetById(Guid id)
         {
-            var user = await _userService.GetUserByIdAsync(id);
+            var user = await _userService.GetUserByIdAsync(id, User.GetUserId());
             if (user == null) return NotFound();
             return Ok(user);
         }

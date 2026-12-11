@@ -4,6 +4,7 @@ using trial.Data;
 using trial.Repositories;
 using trial.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
@@ -61,6 +62,22 @@ builder.Services.AddAuthentication("Bearer")
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+// Services signal failures with exceptions; this turns them into ProblemDetails responses.
+// Anything unmapped is a bug: 500 with a generic message, so internals don't leak to the client.
+app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+    var error = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    var status = error switch
+    {
+        KeyNotFoundException => StatusCodes.Status404NotFound,
+        UnauthorizedAccessException => StatusCodes.Status403Forbidden,
+        ArgumentException => StatusCodes.Status400BadRequest,
+        _ => StatusCodes.Status500InternalServerError
+    };
+    var title = status == StatusCodes.Status500InternalServerError ? "An unexpected error occurred." : error!.Message;
+    await Results.Problem(statusCode: status, title: title).ExecuteAsync(context);
+}));
 
 app.UseAuthentication();
 app.UseAuthorization();
