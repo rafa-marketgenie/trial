@@ -48,10 +48,6 @@ namespace trial.Data
             });
             modelBuilder.Entity<PermissionPolicy>(entity =>
             {
-                // entity.HasOne(p => p.Owner)
-                //       .WithMany(u => u.GivenPermissions)
-                //       .HasForeignKey(p => p.OwnerId)
-                //       .OnDelete(DeleteBehavior.NoAction);
                 entity.HasOne(p => p.User)
                       .WithMany(u => u.ReceivedPermissions)
                       .HasForeignKey(p => p.UserId)
@@ -61,7 +57,6 @@ namespace trial.Data
                       .HasForeignKey(p => p.NoteId)
                       .OnDelete(DeleteBehavior.Cascade);
 
-                // entity.HasIndex(p => new { p.OwnerId, p.GuestId, p.NoteId })
                 entity.HasIndex(p => new { p.UserId, p.NoteId })
                       .IsUnique();
             });

@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
-using trial.utils;
 using trial.Models;
 using trial.Services;
 using trial.Contracts.NoteGroups;

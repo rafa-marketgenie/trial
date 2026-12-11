@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
-using trial.utils;
 using trial.Models;
 using trial.Services;
 using trial.Contracts.Users;
@@ -39,14 +38,6 @@ namespace trial.Controllers
             return Ok(user);
         }
 
-        // [HttpPost]
-        // public async Task<ActionResult<UserResponseDto>> Create([FromBody] CreateUserRequestDto request)
-        // {
-        //     var user = await _userService.CreateUserAsync(request);
-        //     if (user == null) return BadRequest("Username or email already exists.");
-        //     return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
-        // }
-        
         // PATCH: only the fields sent are changed. 409 if the new username or email is taken,
         // 403 for someone else's account. Changing Password requires CurrentPassword.
         [HttpPatch("{id}")]

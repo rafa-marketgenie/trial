@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using trial.utils;
 using trial.Models;
 using trial.Services;
 using trial.Contracts.Auth;

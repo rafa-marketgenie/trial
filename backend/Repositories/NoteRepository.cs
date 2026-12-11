@@ -51,13 +51,6 @@ namespace trial.Repositories
             return await _context.Notes.AnyAsync(u => u.Id == id);
         }
 
-        public async Task<IReadOnlyCollection<Note>> GetNotesByNoteGroupIdAsync(int noteGroupId)
-        {
-            return await _context.Notes
-                .Where(n => n.GroupId == noteGroupId)
-                .ToListAsync();
-        }
-
         public async Task<IReadOnlyCollection<Note>> GetAccessibleByUserIdAsync(Guid userId)
         {
             return await AccessibleBy(userId).ToListAsync();
